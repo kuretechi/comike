@@ -50,7 +50,9 @@ export default function CircleList({
             className="circle-item__main"
             onClick={() => onSelect(circle.id)}
           >
-            <span className="circle-item__order">{routeOrder.get(circle.id) ?? index + 1}</span>
+            <span className="circle-item__order">
+              {routeOrder.size > 0 ? (routeOrder.get(circle.id) ?? '-') : index + 1}
+            </span>
             <span className="circle-item__body">
               <span className="circle-item__name">{circle.name}</span>
               <span className="circle-item__space">
