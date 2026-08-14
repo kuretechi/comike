@@ -33,3 +33,9 @@ npm run build    # 型チェック + 本番ビルド
 npm run lint     # oxlint
 npm test         # vitest
 ```
+
+## 公開
+
+`main` への push で GitHub Actions が GitHub Pages へデプロイする（`.github/workflows/deploy.yml`）。
+リポジトリの Settings → Pages でソースを "GitHub Actions" にしておくこと。
+サブパス配信のため、ビルド時に `VITE_BASE=/<リポジトリ名>/` を渡している。
