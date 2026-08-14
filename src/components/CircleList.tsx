@@ -9,6 +9,11 @@ interface CircleListProps {
   onToggleDone: (id: string) => void
   onEdit: (circle: Circle) => void
   onDelete: (id: string) => void
+  /** 順路に含めるサークル。空の場合は表示中の全件が対象。 */
+  routeSelection: Set<string>
+  onToggleRoute: (id: string) => void
+  /** 生成済みの順路での訪問順 */
+  routeOrder: Map<string, number>
 }
 
 export default function CircleList({
@@ -18,6 +23,9 @@ export default function CircleList({
   onToggleDone,
   onEdit,
   onDelete,
+  routeSelection,
+  onToggleRoute,
+  routeOrder,
 }: CircleListProps) {
   if (circles.length === 0) {
     return <p className="empty">この条件に一致するサークルはありません。</p>
@@ -42,7 +50,9 @@ export default function CircleList({
             className="circle-item__main"
             onClick={() => onSelect(circle.id)}
           >
-            <span className="circle-item__order">{index + 1}</span>
+            <span className="circle-item__order">
+              {routeOrder.size > 0 ? (routeOrder.get(circle.id) ?? '-') : index + 1}
+            </span>
             <span className="circle-item__body">
               <span className="circle-item__name">{circle.name}</span>
               <span className="circle-item__space">
@@ -57,6 +67,14 @@ export default function CircleList({
             </span>
           </button>
           <div className="circle-item__actions">
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={routeSelection.has(circle.id)}
+                onChange={() => onToggleRoute(circle.id)}
+              />
+              <span>順路</span>
+            </label>
             <label className="checkbox">
               <input
                 type="checkbox"

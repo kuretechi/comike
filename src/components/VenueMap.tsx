@@ -1,6 +1,8 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { AREAS, HALLS } from '../data/venue'
 import { cellKey, occupiedCells } from '../lib/space'
+import type { RoutePlan } from '../lib/route'
+import RouteOverlay from './RouteOverlay'
 import type { BlockLayout, Circle, DayNumber, HallLayout } from '../types'
 
 interface VenueMapProps {
@@ -9,6 +11,7 @@ interface VenueMapProps {
   selectedId: string | null
   onSelect: (id: string) => void
   zoom: number
+  route: RoutePlan | null
 }
 
 type CellMap = Map<string, Circle>
@@ -42,6 +45,7 @@ const BlockMap = memo(function BlockMap({
         <button
           key={ab}
           type="button"
+          data-cell={cellKey(day, block.label, number, ab)}
           className={classes.join(' ')}
           disabled={!circle}
           aria-label={
@@ -92,7 +96,16 @@ function HallMap({ hall, hits, ...rest }: HallMapProps) {
   )
 }
 
-export default function VenueMap({ day, circles, selectedId, onSelect, zoom }: VenueMapProps) {
+export default function VenueMap({
+  day,
+  circles,
+  selectedId,
+  onSelect,
+  zoom,
+  route,
+}: VenueMapProps) {
+  const canvasRef = useRef<HTMLDivElement>(null)
+
   const cells = useMemo<CellMap>(() => {
     const map: CellMap = new Map()
     for (const circle of circles) {
@@ -113,7 +126,10 @@ export default function VenueMap({ day, circles, selectedId, onSelect, zoom }: V
   }, [circles])
 
   return (
-    <div className="venue" style={{ ['--zoom' as string]: zoom }}>
+    <div className="venue" style={{ ['--zoom' as string]: zoom }} ref={canvasRef}>
+      {route && route.stops.length > 0 && (
+        <RouteOverlay plan={route} day={day} canvasRef={canvasRef} zoom={zoom} />
+      )}
       {AREAS.map((area) => (
         <section className="area" key={area}>
           <h3 className="area__name">{area}</h3>
