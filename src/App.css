@@ -405,6 +405,7 @@
 }
 
 .venue {
+  position: relative;
   --zoom: 1;
   --cell-w: calc(7px * var(--zoom));
   --cell-h: calc(6px * var(--zoom));
@@ -541,4 +542,115 @@
 
 .footer p {
   margin: 0;
+}
+
+.route-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.route-overlay__path {
+  fill: none;
+  stroke: #7cc7ff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-dasharray: 5 3;
+  opacity: 0.9;
+}
+
+.route-overlay__stop circle {
+  fill: #0b1622;
+  stroke: #7cc7ff;
+  stroke-width: 1.5;
+}
+
+.route-overlay__stop text {
+  fill: #e8f4ff;
+  font-size: 9px;
+  text-anchor: middle;
+}
+
+.route-summary {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.route-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.route-list__item button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #1a2230;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.route-list__item--selected button {
+  border-color: #fff;
+}
+
+.route-list__order {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: #05101f;
+  background: var(--accent);
+}
+
+.route-list__order--must {
+  background: var(--must);
+}
+.route-list__order--want {
+  background: var(--want);
+}
+.route-list__order--check {
+  background: var(--check);
+}
+
+.route-list__name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-list__space,
+.route-list__leg {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.route-list__space {
+  grid-column: 2;
+}
+
+.route-list__leg {
+  grid-column: 3;
+  grid-row: 1 / span 2;
 }

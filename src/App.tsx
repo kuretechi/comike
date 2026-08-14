@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import CircleForm, { PRIORITY_LABELS } from './components/CircleForm'
 import CircleList from './components/CircleList'
+import RoutePanel from './components/RoutePanel'
 import VenueMap from './components/VenueMap'
 import { SAMPLE_CIRCLES } from './data/sample'
 import { fromCsv, toCsv } from './lib/csv'
+import { planRoute, type RoutePlan } from './lib/route'
 import { compareByRoute } from './lib/space'
 import { createId, loadCircles, saveCircles } from './lib/storage'
 import type { Circle, CircleDraft, DayNumber, Priority } from './types'
@@ -21,6 +23,8 @@ export default function App() {
   const [hideDone, setHideDone] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [message, setMessage] = useState<string | null>(null)
+  const [routeSelection, setRouteSelection] = useState<Set<string>>(new Set())
+  const [route, setRoute] = useState<RoutePlan | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -51,6 +55,33 @@ export default function App() {
   const selected = circles.find((circle) => circle.id === selectedId) ?? null
   const doneCount = circlesOfDay.filter((circle) => circle.done).length
 
+  const routeTargets = useMemo(
+    () =>
+      routeSelection.size > 0
+        ? visibleCircles.filter((circle) => routeSelection.has(circle.id))
+        : visibleCircles,
+    [visibleCircles, routeSelection],
+  )
+
+  const routeOrder = useMemo(() => {
+    const orders = new Map<string, number>()
+    route?.stops.forEach((stop, index) => orders.set(stop.circle.id, index + 1))
+    return orders
+  }, [route])
+
+  function toggleRouteTarget(id: string) {
+    setRouteSelection((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function clearRoute() {
+    setRoute(null)
+  }
+
   function upsert(draft: CircleDraft) {
     if (editing) {
       const id = editing.id
@@ -68,6 +99,7 @@ export default function App() {
   }
 
   function remove(id: string) {
+    setRoute(null)
     setCircles((prev) => prev.filter((circle) => circle.id !== id))
     if (selectedId === id) setSelectedId(null)
     if (editing?.id === id) setEditing(null)
@@ -123,7 +155,10 @@ export default function App() {
                 key={value}
                 type="button"
                 className={`day-tab${value === day ? ' day-tab--active' : ''}`}
-                onClick={() => setDay(value)}
+                onClick={() => {
+                  setDay(value)
+                  setRoute(null)
+                }}
               >
                 {value}日目
                 <span className="day-tab__count">{count}</span>
@@ -214,8 +249,20 @@ export default function App() {
               onToggleDone={toggleDone}
               onEdit={setEditing}
               onDelete={remove}
+              routeSelection={routeSelection}
+              onToggleRoute={toggleRouteTarget}
+              routeOrder={routeOrder}
             />
           </section>
+
+          <RoutePanel
+            plan={route}
+            targetCount={routeTargets.length}
+            selectedId={selectedId}
+            onGenerate={() => setRoute(planRoute(routeTargets))}
+            onClear={clearRoute}
+            onSelect={setSelectedId}
+          />
         </aside>
 
         <section className="map-area">
@@ -270,6 +317,7 @@ export default function App() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             zoom={zoom}
+            route={route}
           />
         </section>
       </main>
