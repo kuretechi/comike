@@ -407,8 +407,8 @@
 .venue {
   position: relative;
   --zoom: 1;
-  --cell-w: calc(7px * var(--zoom));
-  --cell-h: calc(6px * var(--zoom));
+  /* 会場の 1m あたりの表示サイズ */
+  --m: calc(3.6px * var(--zoom));
   overflow: auto;
   max-height: calc(100vh - 240px);
   padding-bottom: 8px;
@@ -463,45 +463,59 @@
   text-align: center;
 }
 
-.hall__blocks {
-  display: flex;
-  gap: calc(4px * var(--zoom));
+.hall__floor {
+  position: relative;
+  box-sizing: content-box;
 }
 
-.block {
+.hall__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* 島（長机2列）と壁サークルの列。位置はすべて公式配置図の実寸 (m) */
+.island,
+.wall {
+  position: absolute;
   display: flex;
+}
+
+.island {
   flex-direction: column;
-  align-items: center;
 }
 
-.block__label {
-  font-size: calc(9px * var(--zoom));
-  color: var(--muted);
-  margin-bottom: 2px;
-}
-
-.space-row {
+.island__row {
   display: flex;
-  align-items: center;
-  gap: 1px;
-  height: var(--cell-h);
+  flex: 1;
 }
 
-.space-row__number {
-  width: calc(10px * var(--zoom));
-  font-size: calc(5px * var(--zoom));
+.island__label {
+  position: absolute;
+  font-size: calc(9px * var(--zoom));
+  line-height: 1.4;
   color: var(--muted);
-  text-align: right;
-  line-height: 1;
+}
+
+.wall .space {
+  width: calc(1.8 * var(--m));
+  flex-direction: row;
+}
+
+.space {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 .cell {
-  width: var(--cell-w);
-  height: var(--cell-h);
+  flex: 1;
+  min-width: 1px;
+  min-height: 1px;
   padding: 0;
   border: none;
-  border-radius: 1px;
   background: #303845;
+  box-shadow: inset 0 0 0 0.5px #1b2028;
 }
 
 .cell:disabled {

@@ -24,15 +24,39 @@ export interface Circle {
 
 export type CircleDraft = Omit<Circle, 'id'>
 
+/** 通路で分断された島の一区画 */
+export interface BlockSegment {
+  /** ホール内での上端 (m) */
+  y: number
+  /** 区画に並ぶ長机の数（1行 = 左右2スペース） */
+  rows: number
+}
+
 export interface BlockLayout {
   label: string
+  /** このホールにあるスペースの数 */
   spaces: number
+  /** このホールでの最初のスペース番号 */
+  numberFrom: number
+  /** ホール内での島の左端 (m) */
+  x: number
+  segments: BlockSegment[]
+  /** 壁サークル（島ではなくホール上辺の壁沿いに並ぶ） */
+  wall: boolean
 }
 
 export interface HallLayout {
   id: string
   name: string
   area: string
+  /** 会場全体での原点 (m) */
+  origin: { x: number; y: number }
+  /** 島（長机2列）の幅 (m) */
+  stripWidth: number
+  /** スペース1つの間口 (m) */
+  spacePitch: number
+  width: number
+  depth: number
   blocks: BlockLayout[]
 }
 

@@ -1,5 +1,6 @@
 import { memo, useMemo, useRef } from 'react'
 import { AREAS, HALLS } from '../data/venue'
+import { WALL_OFFSET } from '../data/geometry'
 import { cellKey, occupiedCells } from '../lib/space'
 import type { RoutePlan } from '../lib/route'
 import RouteOverlay from './RouteOverlay'
@@ -16,7 +17,59 @@ interface VenueMapProps {
 
 type CellMap = Map<string, Circle>
 
+/** メートル単位の座標を CSS の長さに直す */
+function m(value: number): string {
+  return `calc(${value} * var(--m))`
+}
+
+interface SpaceProps {
+  day: DayNumber
+  label: string
+  number: number
+  cells: CellMap
+  selectedId: string | null
+  onSelect: (id: string) => void
+}
+
+/** 長机1本 (= a / b の2サークル) */
+const Space = memo(function Space({
+  day,
+  label,
+  number,
+  cells,
+  selectedId,
+  onSelect,
+}: SpaceProps) {
+  return (
+    <div className="space">
+      {(['a', 'b'] as const).map((ab) => {
+        const circle = cells.get(cellKey(day, label, number, ab))
+        const classes = ['cell']
+        if (circle) {
+          classes.push('cell--taken', `cell--${circle.priority}`)
+          if (circle.done) classes.push('cell--done')
+          if (circle.id === selectedId) classes.push('cell--selected')
+        }
+        const name = `${label}-${number}${ab}`
+        return (
+          <button
+            key={ab}
+            type="button"
+            data-cell={cellKey(day, label, number, ab)}
+            className={classes.join(' ')}
+            disabled={!circle}
+            aria-label={circle ? `${name} ${circle.name}` : `${name} 未登録`}
+            title={circle ? `${name} ${circle.name}` : undefined}
+            onClick={circle ? () => onSelect(circle.id) : undefined}
+          />
+        )
+      })}
+    </div>
+  )
+})
+
 interface BlockMapProps {
+  hall: HallLayout
   block: BlockLayout
   day: DayNumber
   cells: CellMap
@@ -24,58 +77,72 @@ interface BlockMapProps {
   onSelect: (id: string) => void
 }
 
-const BlockMap = memo(function BlockMap({
-  block,
-  day,
-  cells,
-  selectedId,
-  onSelect,
-}: BlockMapProps) {
-  const rows = []
-  for (let number = 1; number <= block.spaces; number += 1) {
-    const cellsOfRow = (['a', 'b'] as const).map((ab) => {
-      const circle = cells.get(cellKey(day, block.label, number, ab))
-      const classes = ['cell']
-      if (circle) {
-        classes.push('cell--taken', `cell--${circle.priority}`)
-        if (circle.done) classes.push('cell--done')
-        if (circle.id === selectedId) classes.push('cell--selected')
-      }
-      return (
-        <button
-          key={ab}
-          type="button"
-          data-cell={cellKey(day, block.label, number, ab)}
-          className={classes.join(' ')}
-          disabled={!circle}
-          aria-label={
-            circle
-              ? `${block.label}-${number}${ab} ${circle.name}`
-              : `${block.label}-${number}${ab} 未登録`
-          }
-          title={circle ? `${block.label}-${number}${ab} ${circle.name}` : undefined}
-          onClick={circle ? () => onSelect(circle.id) : undefined}
-        />
-      )
-    })
-
-    rows.push(
-      <div className="space-row" key={number}>
-        <span className="space-row__number">{number % 5 === 0 ? number : ''}</span>
-        {cellsOfRow}
-      </div>,
-    )
-  }
-
+/**
+ * 島（長机2列）。公式配置図と同じく、右列は下から上へ 1..rows、
+ * 左列は上から下へ rows+1..spaces の順に番号が振られる。
+ */
+const IslandMap = memo(function IslandMap({ hall, block, ...rest }: BlockMapProps) {
+  const rows = block.spaces / 2
+  let rowIndex = 0
   return (
-    <div className="block">
-      <div className="block__label">{block.label}</div>
-      <div className="block__spaces">{rows}</div>
+    <>
+      {block.segments.map((segment) => {
+        const start = rowIndex
+        rowIndex += segment.rows
+        return (
+          <div
+            className="island"
+            key={segment.y}
+            style={{
+              left: m(block.x),
+              top: m(segment.y),
+              width: m(hall.stripWidth),
+              height: m(segment.rows * hall.spacePitch),
+            }}
+          >
+            {Array.from({ length: segment.rows }, (_, index) => {
+              const row = start + index
+              return (
+                <div className="island__row" key={row}>
+                  <Space number={rows + 1 + row} label={block.label} {...rest} />
+                  <Space number={rows - row} label={block.label} {...rest} />
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+      <div className="island__label" style={{ left: m(block.x), top: m(hall.depth) }}>
+        {block.label}
+      </div>
+    </>
+  )
+})
+
+/** 壁サークル。ホール上辺の壁沿いに右から左へ並ぶ。 */
+const WallMap = memo(function WallMap({ hall, block, ...rest }: BlockMapProps) {
+  return (
+    <div
+      className="wall"
+      style={{
+        left: m(hall.width - block.spaces * hall.spacePitch),
+        top: m(-WALL_OFFSET - hall.stripWidth / 2),
+        height: m(hall.stripWidth / 2),
+      }}
+    >
+      {Array.from({ length: block.spaces }, (_, index) => (
+        <Space
+          key={index}
+          number={block.numberFrom + block.spaces - 1 - index}
+          label={block.label}
+          {...rest}
+        />
+      ))}
     </div>
   )
 })
 
-interface HallMapProps extends Omit<BlockMapProps, 'block'> {
+interface HallMapProps extends Omit<BlockMapProps, 'block' | 'hall'> {
   hall: HallLayout
   hits: number
 }
@@ -87,10 +154,23 @@ function HallMap({ hall, hits, ...rest }: HallMapProps) {
         <span className="hall__name">{hall.name}</span>
         {hits > 0 && <span className="hall__badge">{hits}</span>}
       </div>
-      <div className="hall__blocks">
-        {hall.blocks.map((block) => (
-          <BlockMap key={block.label} block={block} {...rest} />
-        ))}
+      <div
+        className="hall__floor"
+        style={{
+          width: m(hall.width),
+          height: m(hall.depth + WALL_OFFSET + hall.stripWidth),
+          paddingTop: m(WALL_OFFSET + hall.stripWidth / 2),
+        }}
+      >
+        <div className="hall__inner">
+          {hall.blocks.map((block) =>
+            block.wall ? (
+              <WallMap key={block.label} hall={hall} block={block} {...rest} />
+            ) : (
+              <IslandMap key={block.label} hall={hall} block={block} {...rest} />
+            ),
+          )}
+        </div>
       </div>
     </div>
   )

@@ -20,6 +20,12 @@ describe('parseSpace', () => {
     expect(parseSpace('C21')).toEqual({ block: 'C', number: 21, ab: 'a' })
   })
 
+  it('ブロックごとの最大スペース番号を超える入力は null を返す', () => {
+    // ぬ (西1) は 26 スペースまで
+    expect(parseSpace('ぬ-20a')).toEqual({ block: 'ぬ', number: 20, ab: 'a' })
+    expect(parseSpace('ぬ-40a')).toBeNull()
+  })
+
   it('不正な入力は null を返す', () => {
     expect(parseSpace('')).toBeNull()
     expect(parseSpace('12a')).toBeNull()
@@ -33,7 +39,12 @@ describe('formatSpace', () => {
   })
 
   it('ホール名を付与できる', () => {
-    expect(formatSpaceWithHall({ block: 'あ', number: 5, ab: 'a' })).toBe('東1 あ-05a')
+    expect(formatSpaceWithHall({ block: 'あ', number: 5, ab: 'a' })).toBe('西2 あ-05a')
+  })
+
+  it('ホールをまたぐ壁ブロックは番号でホールを判定する', () => {
+    expect(formatSpaceWithHall({ block: 'ア', number: 5, ab: 'a' })).toBe('東1 ア-05a')
+    expect(formatSpaceWithHall({ block: 'ア', number: 40, ab: 'a' })).toBe('東2 ア-40a')
   })
 })
 

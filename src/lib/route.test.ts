@@ -64,10 +64,18 @@ describe('planRoute', () => {
     expect(plan.totalDistance).toBeLessThan(lengthOf(circles))
   })
 
-  it('同じブロック内は番号順に並ぶ', () => {
+  it('同じブロック内は近い順に並ぶ', () => {
+    // 壁ブロック「あ」は番号が大きいほど西2の入口側（左）に並ぶ
     const circles = [circle('c', 'あ', 50), circle('a', 'あ', 3), circle('b', 'あ', 20)]
     const plan = planRoute(circles)
-    expect(plan.stops.map((stop) => stop.circle.number)).toEqual([3, 20, 50])
+    expect(plan.stops.map((stop) => stop.circle.number)).toEqual([50, 20, 3])
+  })
+
+  it('同じ島の中は隣り合う番号を続けて回る', () => {
+    const circles = [circle('c', 'い', 30), circle('a', 'い', 2), circle('b', 'い', 4)]
+    const plan = planRoute(circles)
+    const numbers = plan.stops.map((stop) => stop.circle.number)
+    expect(numbers.indexOf(4) - numbers.indexOf(2)).toBe(1)
   })
 
   it('累積距離と総距離が一致する', () => {

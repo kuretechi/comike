@@ -64,7 +64,7 @@ export const SAMPLE_CIRCLES: CircleDraft[] = [
   {
     day: 3,
     block: 'ぬ',
-    number: 27,
+    number: 20,
     ab: 'a',
     name: 'レトロPC保存会',
     author: '８ビット',
