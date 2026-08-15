@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef } from 'react'
-import { AREAS, HALLS } from '../data/venue'
+import { AREAS, HALLS, hallOfSpace } from '../data/venue'
 import { WALL_OFFSET } from '../data/geometry'
 import { cellKey, occupiedCells } from '../lib/space'
 import type { RoutePlan } from '../lib/route'
@@ -198,9 +198,10 @@ export default function VenueMap({
 
   const hitsByHall = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const hall of HALLS) {
-      const labels = new Set(hall.blocks.map((block) => block.label))
-      counts.set(hall.id, circles.filter((circle) => labels.has(circle.block)).length)
+    for (const circle of circles) {
+      // 壁ブロックは同じ記号が複数ホールにまたがるので番号までみてホールを決める
+      const hall = hallOfSpace(circle.block, circle.number)
+      if (hall) counts.set(hall.id, (counts.get(hall.id) ?? 0) + 1)
     }
     return counts
   }, [circles])
