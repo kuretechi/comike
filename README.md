@@ -10,6 +10,7 @@
 - 購入済みチェック、検索、優先度フィルタ、購入済みを隠す
 - CSV 取込／書出（`public/sample-circles.csv` がサンプル）
 - データは localStorage に保存（サーバー不要）
+- iPhone / iPad ではホーム画面に追加してアプリとして使える（PWA・オフライン起動対応）
 
 ## スペース表記
 
@@ -30,6 +31,22 @@
 pip install pdfplumber pypdfium2 numpy
 python3 tools/build_venue_layout.py   # 公式PDFを .cache/ に取得して JSON を再生成
 ```
+
+## iOS（ホーム画面アプリ）
+
+iOS Safari で https://kuretechi.github.io/comike/ を開き、共有メニュー → **ホーム画面に追加**。
+アイコンから全画面（standalone）で起動し、Service Worker のキャッシュにより会場で電波が悪くても
+一度開いたことがあれば起動できる（登録データはもともと端末内の localStorage 保存）。
+
+狭い画面ではレイアウトが縦画面向けに切り替わる。
+
+- 下部タブで「リスト」と「マップ」を切り替え。リストやルートからサークルを選ぶとマップに移動して該当スペースまでスクロールする
+- マップは2本指のピンチで拡大縮小（0.6〜3倍。表示倍率スライダーと連動）
+- 入力欄のフォントは16px以上にして、Safari の自動ズームを防いでいる
+- ステータスバー／ホームバーは `env(safe-area-inset-*)` で避ける
+
+アイコン（`public/icon-*.png`, `public/apple-touch-icon.png`）は `python3 tools/make_icons.py` で再生成する（Pillow が必要）。
+Service Worker は本番ビルドでのみ登録されるので、動作確認は `npm run build && npm run preview`。
 
 ## 巡回ルート
 
