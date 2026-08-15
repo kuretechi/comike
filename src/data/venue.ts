@@ -1,75 +1,84 @@
-import type { HallLayout } from '../types'
-
-const HIRAGANA = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん']
-const KATAKANA = [...'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン']
-const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
-
-const BLOCK_LABELS = [...HIRAGANA, ...KATAKANA, ...ALPHABET]
-
-const SPACES_PER_BLOCK = 60
-
-interface HallSpec {
-  id: string
-  name: string
-  area: string
-  blockCount: number
-}
+import layout from './venue-layout.json'
+import type { BlockLayout, HallLayout } from '../types'
 
 /**
- * C109 (2026冬) の使用ホール構成にあわせた模式レイアウト。
- * 東4〜6ホールは工事のため使用不可。
- * 実際のブロック配置は開催回ごとに変わるため、ここでは
- * 「ホールごとに連番のブロック記号が並ぶ」模式図として描画する。
+ * 会場レイアウトは公式「コミックマーケット108 サークルスペース地図」を
+ * `tools/build_venue_layout.py` で解析した実配置データ。
+ * C109 の配置図は未公開のため、暫定的に C108 の配置を使っている。
  */
-const HALL_SPECS: HallSpec[] = [
-  { id: 'e1', name: '東1', area: '東展示棟', blockCount: 12 },
-  { id: 'e2', name: '東2', area: '東展示棟', blockCount: 12 },
-  { id: 'e3', name: '東3', area: '東展示棟', blockCount: 12 },
-  { id: 'e7', name: '東7', area: '東展示棟', blockCount: 14 },
-  { id: 'e8', name: '東8', area: '東展示棟', blockCount: 14 },
-  { id: 'w1', name: '西1', area: '西展示棟', blockCount: 10 },
-  { id: 'w2', name: '西2', area: '西展示棟', blockCount: 10 },
-  { id: 's1', name: '南1', area: '南展示棟', blockCount: 8 },
-  { id: 's2', name: '南2', area: '南展示棟', blockCount: 8 },
-  { id: 's3', name: '南3', area: '南展示棟', blockCount: 8 },
-  { id: 's4', name: '南4', area: '南展示棟', blockCount: 8 },
-]
 
-function buildHalls(): HallLayout[] {
-  let cursor = 0
-  return HALL_SPECS.map((spec) => {
-    const labels = BLOCK_LABELS.slice(cursor, cursor + spec.blockCount)
-    cursor += spec.blockCount
-    return {
-      id: spec.id,
-      name: spec.name,
-      area: spec.area,
-      blocks: labels.map((label) => ({ label, spaces: SPACES_PER_BLOCK })),
-    }
-  })
-}
-
-export const HALLS: HallLayout[] = buildHalls()
-
-export const AREAS: string[] = [...new Set(HALLS.map((hall) => hall.area))]
-
-const BLOCK_TO_HALL = new Map<string, HallLayout>()
-for (const hall of HALLS) {
-  for (const block of hall.blocks) {
-    BLOCK_TO_HALL.set(block.label, hall)
+/** 壁サークルは島ではなくホール上辺の壁沿いに並ぶ */
+function wallBlock(hall: (typeof layout.halls)[number]): BlockLayout {
+  return {
+    label: hall.wall.label,
+    spaces: hall.wall.spaces,
+    numberFrom: hall.wall.numberFrom,
+    x: 0,
+    segments: [],
+    wall: true,
   }
 }
 
+export const HALLS: HallLayout[] = layout.halls.map((hall) => ({
+  id: hall.id,
+  name: hall.name,
+  area: hall.area,
+  origin: hall.origin,
+  stripWidth: hall.stripWidth,
+  spacePitch: hall.spacePitch,
+  width: hall.width,
+  depth: hall.depth,
+  blocks: [
+    wallBlock(hall),
+    ...hall.blocks.map((block) => ({ ...block, numberFrom: 1, wall: false })),
+  ],
+}))
+
+export const AREAS: string[] = [...new Set(HALLS.map((hall) => hall.area))]
+
+interface Placement {
+  hall: HallLayout
+  block: BlockLayout
+}
+
+/** 壁ブロックは複数ホールにまたがるので、記号ごとに配置を配列で持つ */
+const PLACEMENTS = new Map<string, Placement[]>()
+for (const hall of HALLS) {
+  for (const block of hall.blocks) {
+    const list = PLACEMENTS.get(block.label)
+    if (list) list.push({ hall, block })
+    else PLACEMENTS.set(block.label, [{ hall, block }])
+  }
+}
+
+function contains(block: BlockLayout, number: number): boolean {
+  return number >= block.numberFrom && number < block.numberFrom + block.spaces
+}
+
+/** ブロック記号とスペース番号から配置を引く */
+export function placementOf(block: string, number: number): Placement | undefined {
+  const list = PLACEMENTS.get(block)
+  if (!list) return undefined
+  return list.find((placement) => contains(placement.block, number)) ?? list[0]
+}
+
+export function hallOfSpace(block: string, number: number): HallLayout | undefined {
+  return placementOf(block, number)?.hall
+}
+
 export function hallOfBlock(block: string): HallLayout | undefined {
-  return BLOCK_TO_HALL.get(block)
+  return PLACEMENTS.get(block)?.[0].hall
 }
 
 export function isKnownBlock(block: string): boolean {
-  return BLOCK_TO_HALL.has(block)
+  return PLACEMENTS.has(block)
 }
 
-export const ALL_BLOCK_LABELS: string[] = HALLS.flatMap((hall) =>
-  hall.blocks.map((block) => block.label),
-)
+/** そのブロック記号で存在する最大のスペース番号 */
+export function maxSpaceNumber(block: string): number {
+  const list = PLACEMENTS.get(block)
+  if (!list) return 0
+  return Math.max(...list.map(({ block: item }) => item.numberFrom + item.spaces - 1))
+}
 
-export const MAX_SPACE_NUMBER = SPACES_PER_BLOCK
+export const ALL_BLOCK_LABELS: string[] = [...PLACEMENTS.keys()]

@@ -1,67 +1,67 @@
-import { HALLS, MAX_SPACE_NUMBER } from './venue'
-import type { Circle } from '../types'
+import { placementOf } from './venue'
+import type { BlockLayout, Circle, HallLayout } from '../types'
 
 /**
- * マップの模式レイアウトに実寸っぽい距離（メートル）を与えたモデル。
- * ルート最適化と経路描画で共通の座標系として使う。
+ * 公式配置図から起こした実寸（メートル）の座標系。
+ * ルート最適化と経路描画で共通に使う。
  */
 export interface Point {
   x: number
   y: number
 }
 
-/** スペース1つあたりの間口 */
-const SPACE_PITCH = 1.8
-/** 隣のブロック（島）までの距離 */
-const BLOCK_PITCH = 7
-/** 同じブロック内の a / b は背中合わせで別通路に面する */
-const AB_OFFSET = 1.5
-/** 島の端から次のホールへ移動するための余白 */
-const HALL_GAP = 40
-/** 展示棟をまたぐ移動 */
-const AREA_GAP = 150
+/** 壁サークルの列とホール内の島との間隔 */
+export const WALL_OFFSET = 4
+/** 同じ長机に並ぶ a / b のずれ */
+const AB_OFFSET = 0.45
 
-const HALL_DEPTH = MAX_SPACE_NUMBER * SPACE_PITCH
-
-interface HallOrigin extends Point {
-  area: string
+/** 島の上端から数えて index 行目 (0 始まり) の中心 y */
+function rowY(block: BlockLayout, index: number, pitch: number): number {
+  let remaining = index
+  for (const segment of block.segments) {
+    if (remaining < segment.rows) return segment.y + (remaining + 0.5) * pitch
+    remaining -= segment.rows
+  }
+  const last = block.segments[block.segments.length - 1]
+  return last.y + (last.rows - 0.5) * pitch
 }
 
-const HALL_ORIGINS = new Map<string, HallOrigin>()
-{
-  const areas = [...new Set(HALLS.map((hall) => hall.area))]
-  areas.forEach((area, areaIndex) => {
-    let x = 0
-    for (const hall of HALLS.filter((candidate) => candidate.area === area)) {
-      HALL_ORIGINS.set(hall.id, { x, y: areaIndex * (HALL_DEPTH + AREA_GAP), area })
-      x += hall.blocks.length * BLOCK_PITCH + HALL_GAP
+/**
+ * 島の番号は右列を下から上へ 1..rows、左列を上から下へ rows+1..spaces と進む
+ * （公式配置図の採番と同じ）。
+ */
+export function localPoint(
+  hall: HallLayout,
+  block: BlockLayout,
+  number: number,
+  ab: 'a' | 'b' | 'ab',
+): Point {
+  const pitch = hall.spacePitch
+  const shift = ab === 'a' ? -AB_OFFSET : ab === 'b' ? AB_OFFSET : 0
+  if (block.wall) {
+    const index = number - block.numberFrom
+    return {
+      x: hall.width - (index + 0.5) * pitch + shift,
+      y: -WALL_OFFSET,
     }
-  })
-}
-
-interface BlockPosition {
-  hallId: string
-  indexInHall: number
-}
-
-const BLOCK_POSITIONS = new Map<string, BlockPosition>()
-for (const hall of HALLS) {
-  hall.blocks.forEach((block, indexInHall) => {
-    BLOCK_POSITIONS.set(block.label, { hallId: hall.id, indexInHall })
-  })
+  }
+  const rows = block.spaces / 2
+  const rightColumn = number <= rows
+  const index = rightColumn ? rows - number : number - rows - 1
+  return {
+    x: block.x + hall.stripWidth * (rightColumn ? 0.75 : 0.25),
+    y: rowY(block, index, pitch) + shift,
+  }
 }
 
 /** ブロック記号・スペース番号・a/b から会場内の座標（メートル）を求める */
 export function spacePoint(block: string, number: number, ab: 'a' | 'b' | 'ab'): Point | null {
-  const position = BLOCK_POSITIONS.get(block)
-  if (!position) return null
-  const origin = HALL_ORIGINS.get(position.hallId)
-  if (!origin) return null
-  // 'ab' は2スペース分の中央に立つものとして扱う
-  const abShift = ab === 'a' ? -AB_OFFSET : ab === 'b' ? AB_OFFSET : 0
+  const placement = placementOf(block, number)
+  if (!placement) return null
+  const local = localPoint(placement.hall, placement.block, number, ab)
   return {
-    x: origin.x + position.indexInHall * BLOCK_PITCH + abShift,
-    y: origin.y + (number - 0.5) * SPACE_PITCH,
+    x: placement.hall.origin.x + local.x,
+    y: placement.hall.origin.y + local.y,
   }
 }
 
@@ -69,8 +69,8 @@ export function circlePoint(circle: Circle): Point | null {
   return spacePoint(circle.block, circle.number, circle.ab)
 }
 
-/** 会場の入口（東展示棟の手前側）。ルートの始点に使う。 */
-export const ENTRANCE: Point = { x: 0, y: -HALL_GAP }
+/** 東展示棟のエントランス側。ルートの始点に使う。 */
+export const ENTRANCE: Point = { x: 200, y: 110 }
 
 /**
  * 通路は縦横にしか歩けないのでマンハッタン距離で見積もる。

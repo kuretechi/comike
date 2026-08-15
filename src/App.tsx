@@ -324,8 +324,12 @@ export default function App() {
 
       <footer className="footer">
         <p>
-          ※ホール／ブロック配置は模式図です。実際の配置は開催回ごとに変わるため、公式カタログや
-          コミケWebカタログで最終確認してください。
+          ※配置は公式「
+          <a href="https://www.comiket.co.jp/info-a/C108/C108CtlgMap.html" target="_blank" rel="noreferrer">
+            コミックマーケット108 サークルスペース地図
+          </a>
+          」から作成しています。C109 の配置図は未公開のため暫定的に C108 の配置を表示しています。
+          実際の配置は開催回ごとに変わるため、公式カタログやコミケWebカタログで最終確認してください。
         </p>
       </footer>
     </div>
