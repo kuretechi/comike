@@ -668,3 +668,140 @@
   grid-column: 3;
   grid-row: 1 / span 2;
 }
+
+/* ---------- モバイル / ホーム画面起動 ---------- */
+
+.pane-tabs {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .app {
+    /* iOS のホーム画面起動時はステータスバー・ホームバーの領域を避ける */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 10px 12px 0;
+  }
+
+  .header__title {
+    font-size: 17px;
+  }
+
+  .header__lead {
+    display: none;
+  }
+
+  .day-tab {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .layout {
+    padding: 8px 8px calc(64px + env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  .layout--list .map-area,
+  .layout--map .sidebar {
+    display: none;
+  }
+
+  .sidebar {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .venue {
+    max-height: calc(100dvh - 260px);
+    /* 2本指はピンチズームに使うので、ブラウザ側のズームは抑える */
+    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
+  }
+
+  .button {
+    min-height: 40px;
+  }
+
+  .button--small {
+    min-height: 34px;
+  }
+
+  .circle-item {
+    padding: 10px;
+  }
+
+  .checkbox {
+    min-height: 36px;
+  }
+
+  /* Safari は 16px 未満の入力欄にフォーカスすると勝手に拡大する */
+  .field input,
+  .field select,
+  .field textarea,
+  .filters input,
+  .filters select {
+    font-size: 16px;
+  }
+
+  .map-toolbar {
+    gap: 8px;
+  }
+
+  .zoom input[type='range'] {
+    flex: 1;
+    min-width: 120px;
+    height: 32px;
+  }
+
+  .pane-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    gap: 6px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+
+  .pane-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel-2);
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .pane-tab--active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #05101f;
+    font-weight: 700;
+  }
+
+  .pane-tab__count {
+    padding: 0 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 11px;
+  }
+
+  .footer {
+    padding: 8px 12px calc(72px + env(safe-area-inset-bottom));
+  }
+}

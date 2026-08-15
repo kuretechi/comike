@@ -3,7 +3,7 @@ import './App.css'
 import CircleForm, { PRIORITY_LABELS } from './components/CircleForm'
 import CircleList from './components/CircleList'
 import RoutePanel from './components/RoutePanel'
-import VenueMap from './components/VenueMap'
+import VenueMap, { MAX_ZOOM, MIN_ZOOM } from './components/VenueMap'
 import { SAMPLE_CIRCLES } from './data/sample'
 import { fromCsv, toCsv } from './lib/csv'
 import { planRoute, type RoutePlan } from './lib/route'
@@ -12,6 +12,20 @@ import { createId, loadCircles, saveCircles } from './lib/storage'
 import type { Circle, CircleDraft, DayNumber, Priority } from './types'
 
 const DAYS: DayNumber[] = [1, 2, 3]
+
+/** 縦長の画面ではリストとマップを1画面ずつ切り替えて表示する */
+const NARROW = '(max-width: 780px)'
+
+function useNarrowScreen(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const media = window.matchMedia(NARROW)
+    const update = (event: MediaQueryListEvent) => setNarrow(event.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
 
 export default function App() {
   const [circles, setCircles] = useState<Circle[]>(() => loadCircles())
@@ -25,7 +39,14 @@ export default function App() {
   const [message, setMessage] = useState<string | null>(null)
   const [routeSelection, setRouteSelection] = useState<Set<string>>(new Set())
   const [route, setRoute] = useState<RoutePlan | null>(null)
+  const [pane, setPane] = useState<'list' | 'map'>('list')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const narrow = useNarrowScreen()
+
+  function showOnMap(id: string | null) {
+    setSelectedId(id)
+    if (id && narrow) setPane('map')
+  }
 
   useEffect(() => {
     saveCircles(circles)
@@ -168,7 +189,7 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="layout">
+      <main className={`layout layout--${pane}`}>
         <aside className="sidebar">
           <CircleForm editing={editing} onSubmit={upsert} onCancelEdit={() => setEditing(null)} />
 
@@ -245,7 +266,7 @@ export default function App() {
             <CircleList
               circles={visibleCircles}
               selectedId={selectedId}
-              onSelect={setSelectedId}
+              onSelect={showOnMap}
               onToggleDone={toggleDone}
               onEdit={setEditing}
               onDelete={remove}
@@ -259,9 +280,12 @@ export default function App() {
             plan={route}
             targetCount={routeTargets.length}
             selectedId={selectedId}
-            onGenerate={() => setRoute(planRoute(routeTargets))}
+            onGenerate={() => {
+              setRoute(planRoute(routeTargets))
+              if (narrow) setPane('map')
+            }}
             onClear={clearRoute}
-            onSelect={setSelectedId}
+            onSelect={showOnMap}
           />
         </aside>
 
@@ -283,8 +307,8 @@ export default function App() {
               <span>表示倍率</span>
               <input
                 type="range"
-                min={0.6}
-                max={2}
+                min={MIN_ZOOM}
+                max={MAX_ZOOM}
                 step={0.1}
                 value={zoom}
                 onChange={(event) => setZoom(Number(event.target.value))}
@@ -317,10 +341,31 @@ export default function App() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             zoom={zoom}
+            onZoom={setZoom}
             route={route}
           />
         </section>
       </main>
+
+      <nav className="pane-tabs">
+        <button
+          type="button"
+          className={`pane-tab${pane === 'list' ? ' pane-tab--active' : ''}`}
+          aria-pressed={pane === 'list'}
+          onClick={() => setPane('list')}
+        >
+          リスト
+          <span className="pane-tab__count">{circlesOfDay.length}</span>
+        </button>
+        <button
+          type="button"
+          className={`pane-tab${pane === 'map' ? ' pane-tab--active' : ''}`}
+          aria-pressed={pane === 'map'}
+          onClick={() => setPane('map')}
+        >
+          マップ
+        </button>
+      </nav>
 
       <footer className="footer">
         <p>

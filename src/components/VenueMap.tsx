@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { AREAS, HALLS, hallOfSpace } from '../data/venue'
 import { WALL_OFFSET } from '../data/geometry'
 import { cellKey, occupiedCells } from '../lib/space'
@@ -12,7 +12,63 @@ interface VenueMapProps {
   selectedId: string | null
   onSelect: (id: string) => void
   zoom: number
+  onZoom: (zoom: number) => void
   route: RoutePlan | null
+}
+
+export const MIN_ZOOM = 0.6
+export const MAX_ZOOM = 3
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
+}
+
+function distance(touches: TouchList): number {
+  const [a, b] = [touches[0], touches[1]]
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+}
+
+/** 2本指のピンチで表示倍率を変える（1本指のときは通常のスクロール） */
+function usePinchZoom(
+  ref: RefObject<HTMLDivElement | null>,
+  zoom: number,
+  onZoom: (zoom: number) => void,
+) {
+  const gesture = useRef<{ distance: number; zoom: number } | null>(null)
+  const latestZoom = useRef(zoom)
+  latestZoom.current = zoom
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+
+    function start(event: TouchEvent) {
+      if (event.touches.length !== 2) return
+      gesture.current = { distance: distance(event.touches), zoom: latestZoom.current }
+    }
+
+    function move(event: TouchEvent) {
+      const from = gesture.current
+      if (!from || event.touches.length !== 2) return
+      event.preventDefault()
+      onZoom(clampZoom(from.zoom * (distance(event.touches) / from.distance)))
+    }
+
+    function end(event: TouchEvent) {
+      if (event.touches.length < 2) gesture.current = null
+    }
+
+    element.addEventListener('touchstart', start, { passive: true })
+    element.addEventListener('touchmove', move, { passive: false })
+    element.addEventListener('touchend', end)
+    element.addEventListener('touchcancel', end)
+    return () => {
+      element.removeEventListener('touchstart', start)
+      element.removeEventListener('touchmove', move)
+      element.removeEventListener('touchend', end)
+      element.removeEventListener('touchcancel', end)
+    }
+  }, [ref, onZoom])
 }
 
 type CellMap = Map<string, Circle>
@@ -182,9 +238,11 @@ export default function VenueMap({
   selectedId,
   onSelect,
   zoom,
+  onZoom,
   route,
 }: VenueMapProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
+  usePinchZoom(canvasRef, zoom, onZoom)
 
   const cells = useMemo<CellMap>(() => {
     const map: CellMap = new Map()
@@ -205,6 +263,16 @@ export default function VenueMap({
     }
     return counts
   }, [circles])
+
+  // 画面の狭い端末ではリストから選んでも該当スペースが画面外にあることが多い
+  const selected = circles.find((circle) => circle.id === selectedId)
+  useEffect(() => {
+    if (!selected) return
+    const key = cellKey(selected.day, selected.block, selected.number, selected.ab === 'b' ? 'b' : 'a')
+    canvasRef.current
+      ?.querySelector(`[data-cell="${key}"]`)
+      ?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' })
+  }, [selected])
 
   return (
     <div className="venue" style={{ ['--zoom' as string]: zoom }} ref={canvasRef}>

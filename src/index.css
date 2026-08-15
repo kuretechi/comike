@@ -12,6 +12,8 @@
   --done: #5a6474;
 
   font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', Meiryo, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   color-scheme: dark;
   color: var(--text);
   background-color: var(--bg);
@@ -23,8 +25,10 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg);
+  /* ホーム画面から起動したときに画面全体が引っ張られないようにする */
+  overscroll-behavior-y: none;
 }
 
 button,
